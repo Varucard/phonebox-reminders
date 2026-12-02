@@ -1,0 +1,71 @@
+﻿# Installs for the current Windows user. No administrator rights and no downloads.
+param([ValidateSet('en', 'es')][string]$Language = 'en')
+$ErrorActionPreference = 'Stop'
+$here = Split-Path -Parent $PSCommandPath
+$dest = Join-Path $env:LOCALAPPDATA 'PhoneBoxReminders'
+try { $null = Invoke-RestMethod http://127.0.0.1:8765/api/push -TimeoutSec 5 } catch { throw 'PhoneBox is not running on 127.0.0.1:8765. Start it and try again.' }
+New-Item -ItemType Directory -Force $dest | Out-Null
+Copy-Item (Join-Path $here 'src\*') $dest -Force
+Set-Content (Join-Path $dest 'language.txt') $Language -Encoding ASCII
+. (Join-Path $dest 'common.ps1')
+Copy-Item (Join-Path $env:APPDATA 'PhoneBox\config.json') (Join-Path $dest 'config-before-install.json') -Force
+$s = Get-Settings
+$changed = $false
+$button = @'
+<button id="b" style="width:100%;height:100%;border:0;border-radius:12px;font:600 16px sans-serif;color:#fff"></button>
+<script>
+// each tone: [start, length, frequency, wave]
+var TONES = {
+  1: [[0, .15, 880, 'sine'], [.25, .15, 880, 'sine'], [.5, .15, 880, 'sine']],
+  2: [[0, .3, 784, 'sine'], [.35, .5, 587, 'sine']],
+  3: [[0, .4, 600, 'sawtooth'], [.45, .4, 900, 'sawtooth'], [.9, .4, 600, 'sawtooth']],
+  4: [[0, .15, 523, 'triangle'], [.18, .15, 659, 'triangle'], [.36, .15, 784, 'triangle'], [.54, .4, 1047, 'triangle']],
+  5: [[0, .07, 1500, 'square'], [.12, .07, 1500, 'square'], [.24, .07, 1500, 'square'], [.36, .07, 1500, 'square']]
+};
+var timer = 0, ctx, tone = 1, tried, seen = Date.now();
+function play() {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    (TONES[tone] || TONES[1]).forEach(function (n) {
+      var o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + n[0];
+      o.type = n[3]; o.frequency.value = n[2]; g.gain.value = .4; o.connect(g); g.connect(ctx.destination);
+      o.start(at); o.stop(at + n[1]);
+    });
+  } catch (e) {}
+}
+// data comes only while the page is shown: without it the alarm keeps quiet
+function again() { if (Date.now() - seen < 10000) play(); }
+phonebox.on('state', function () { seen = Date.now(); });
+phonebox.on('push', function (p) {
+  var i = p && p['KEY-alarm'], d = i && (i.data || i), on = !!d && d.value === 'ringing';
+  seen = Date.now();
+  if (d) tone = +d.unit || 1;
+  if (d && d.value === 'try' && tried !== d.sub && Date.now() - i.at < 15000) { tried = d.sub; play(); }
+  if (on && !timer) { play(); timer = setInterval(again, 2500); }
+  if (!on && timer) { clearInterval(timer); timer = 0; }
+  b.textContent = on ? 'STOP' : 'QUIET';
+  b.style.background = on ? '#dc2626' : 'rgba(255,255,255,.06)';
+});
+b.onclick = function () { phonebox.run('SHORTCUT'); };
+</script>
+'@.Replace('KEY', $PushKey).Replace('SHORTCUT', $ShortcutId).Replace('STOP', $T.stop).Replace('QUIET', $T.quiet)
+if (-not ($s.config.shortcuts | Where-Object id -eq $ShortcutId)) {
+  $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $ShortcutId; label = $T.stop; icon = [char]0x23F0 + ''; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" stop' -f (Join-Path $dest 'hidden.vbs')) }
+  $changed = $true
+}
+if (-not ($s.config.pages | Where-Object id -eq $PageId)) {
+  $page = @{ id = $PageId; title = $T.title; icon = [char]0x23F0 + ''; enabled = $true; widgets = @(
+    @{ id = 'note'; type = 'note'; x = 0; y = 0; w = 5; h = 6; options = @{ text = ''; color = '#fbbf24' } }
+    @{ id = 'list'; type = 'push'; x = 5; y = 0; w = 7; h = 3; options = @{ key = $PushKey; title = $T.pending; style = 'list' } }
+    @{ id = 'stop'; type = 'html'; x = 5; y = 3; w = 7; h = 1; options = @{ html = $button } }
+    @{ id = 'examples'; type = 'push'; x = 5; y = 4; w = 7; h = 2; options = @{ key = "$PushKey-examples"; title = $T.examples; style = 'list' } }) }
+  $s.config.pages = @($s.config.pages) + $page
+  $changed = $true
+}
+if ($changed) { Save-Settings $s }
+$lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'PhoneBox Reminders.lnk'
+$k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+$k.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'; $k.Arguments = '"{0}"' -f (Join-Path $dest 'hidden.vbs'); $k.WorkingDirectory = $dest; $k.Save()
+Start-Process $lnk
+'Installed. The Reminders page is the last page of the panel.'
