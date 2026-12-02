@@ -66,11 +66,11 @@ b.onclick = function () { phonebox.run('SHORTCUT'); };
 </script>
 '@.Replace('KEY', $PushKey).Replace('SHORTCUT', $ShortcutId).Replace('STOP', $T.stop).Replace('@TONE@', $T.toneKey).Replace('TKEY', $ToneId)
 if (-not ($s.config.shortcuts | Where-Object id -eq $ShortcutId)) {
-  $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $ShortcutId; label = $T.stop; icon = [char]0x23F0 + ''; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" stop' -f (Join-Path $dest 'hidden.vbs')) }
+  $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $ShortcutId; label = $T.stop; icon = [char]::ConvertFromUtf32(0x1F515); color = '#ef4444'; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" stop' -f (Join-Path $dest 'hidden.vbs')) }
   $changed = $true
 }
 if (-not ($s.config.shortcuts | Where-Object id -eq $ToneId)) {
-  $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $ToneId; label = $T.toneKey; icon = [char]0x266A + ''; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" tone {{value}}' -f (Join-Path $dest 'hidden.vbs')); value = @{ min = 1; max = 5; step = 1 } }
+  $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $ToneId; label = $T.toneKey; icon = [char]::ConvertFromUtf32(0x1F3B5); color = '#0d9488'; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" tone {{value}}' -f (Join-Path $dest 'hidden.vbs')); value = @{ min = 1; max = 5; step = 1 } }
   $changed = $true
 }
 # an older install: only its button is renewed, the page keeps its layout
