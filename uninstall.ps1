@@ -6,7 +6,7 @@ if (-not (Test-Path (Join-Path $dest 'common.ps1'))) { 'Not installed.'; exit }
 $s = Get-Settings   # PhoneBox must be running; nothing is removed when it is not
 $mine = [regex]::Escape($dest)
 Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "$mine\\(watch|send|window)\.ps1" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-if (($s.config.pages | Where-Object id -eq $PageId) -or ($s.config.shortcuts | Where-Object id -eq $ShortcutId)) {
+if (($s.config.pages | Where-Object id -eq $PageId) -or ($s.config.shortcuts | Where-Object { $_.id -eq $ShortcutId -or $_.id -eq $ToneId })) {
   $s.config.shortcuts = @($s.config.shortcuts | Where-Object { $_.id -ne $ShortcutId -and $_.id -ne $ToneId })
   $s.config.pages = @($s.config.pages | Where-Object id -ne $PageId)
   Save-Settings $s

@@ -24,6 +24,17 @@ The buttons **1** to **5** on the page do the same as `tone 1` to `tone 5`. Span
 
 To do it from the computer, open **PhoneBox Reminders** on the desktop.
 
+Scripts and AI assistants that can run commands can use `%LOCALAPPDATA%\PhoneBoxReminders\remind.cmd`:
+
+```text
+remind 25m "Call John"
+remind !10:00 "Meeting"
+remind list
+remind edit 1 15:30
+remind delete 1
+remind stop
+```
+
 ## Install
 
 PhoneBox must be running on its default port (8765). Read the scripts first, then, in this folder:
