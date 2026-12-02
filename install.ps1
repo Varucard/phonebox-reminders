@@ -90,4 +90,7 @@ $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'PhoneBox Reminders.l
 $k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 $k.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'; $k.Arguments = '"{0}"' -f (Join-Path $dest 'hidden.vbs'); $k.WorkingDirectory = $dest; $k.Save()
 Start-Process $lnk
+$k = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'PhoneBox Reminders.lnk'))
+$k.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'; $k.Arguments = '"{0}" window' -f (Join-Path $dest 'hidden.vbs'); $k.WorkingDirectory = $dest
+$k.IconLocation = (Join-Path $env:SystemRoot 'System32\shell32.dll') + ',265'; $k.Save()
 'Installed. The Reminders page is the last page of the panel.'

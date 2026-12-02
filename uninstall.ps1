@@ -5,7 +5,7 @@ if (-not (Test-Path (Join-Path $dest 'common.ps1'))) { 'Not installed.'; exit }
 . (Join-Path $dest 'common.ps1')
 $s = Get-Settings   # PhoneBox must be running; nothing is removed when it is not
 $mine = [regex]::Escape($dest)
-Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "$mine\\(watch|send)\.ps1" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "$mine\\(watch|send|window)\.ps1" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 if (($s.config.pages | Where-Object id -eq $PageId) -or ($s.config.shortcuts | Where-Object id -eq $ShortcutId)) {
   $s.config.shortcuts = @($s.config.shortcuts | Where-Object { $_.id -ne $ShortcutId -and $_.id -ne $ToneId })
   $s.config.pages = @($s.config.pages | Where-Object id -ne $PageId)
@@ -15,5 +15,6 @@ foreach ($k in $PushKey, "$PushKey-examples", "$PushKey-alarm") { try { Invoke-R
 Get-ScheduledTask -TaskPath $TaskPath -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
 try { $f = New-Object -ComObject Schedule.Service; $f.Connect(); $f.GetFolder('\').DeleteFolder($TaskPath.Trim('\'), 0) } catch {}
 Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'PhoneBox Reminders.lnk') -ErrorAction SilentlyContinue
+Remove-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'PhoneBox Reminders.lnk') -ErrorAction SilentlyContinue
 Remove-Item $dest -Recurse -Force
 'Removed.'

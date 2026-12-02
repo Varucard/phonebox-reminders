@@ -22,6 +22,8 @@ Tap the note on the Reminders page, write one line per reminder and save.
 
 The buttons **1** to **5** on the page do the same as `tone 1` to `tone 5`. Spanish words work too (`hoy`, `mañana`, `editar`, `borrar`, `tono`). A line it doesn't understand stays in the note.
 
+To do it from the computer, open **PhoneBox Reminders** on the desktop.
+
 ## Install
 
 PhoneBox must be running on its default port (8765). Read the scripts first, then, in this folder:
@@ -46,7 +48,7 @@ PhoneBox must be running. It removes everything below, pending reminders include
   button) and two shortcuts, `reminders-addon-stop` and `reminders-addon-tone`, through `PUT /api/settings`. An alarm switches the panel to that page. Installing keeps a copy of `config.json` in its folder; that copy can hold your PhoneBox keys, and is deleted on removal.
 - **Reading the note:** it reads `GET /api/settings` when PhoneBox's `config.json` changes, and clears the note after reading it.
 - **Files:** `%LOCALAPPDATA%\PhoneBoxReminders`, with the pending reminders.
-- **Windows:** a shortcut in the Startup folder, a background PowerShell process, and one Task Scheduler task for each
+- **Windows:** a shortcut in the Startup folder and another on the desktop, a background PowerShell process, and one Task Scheduler task for each
   reminder, under `PhoneBoxReminders`.
 - **What it sends outside the PC:** nothing of its own; it only calls the local agent on `127.0.0.1`. PhoneBox shows the
   reminders on your paired phone.
