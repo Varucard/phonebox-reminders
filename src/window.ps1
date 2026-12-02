@@ -8,6 +8,7 @@ $L = @{
   es = @{ what = 'Qué'; when = 'Cuándo'; alarm = 'Alarma (se repite hasta apagarla)'; tone = 'Tono'; usual = 'Habitual'; add = 'Agregar'; save = 'Guardar cambio'; edit = 'Editar'; del = 'Borrar'; stop = 'Apagar la alarma'; tip = 'Ejemplos: 25m, 1h30m, 10:00, mañana 9:00'; keep = 'Si dejás «Cuándo» vacío, no cambia la hora'; need = 'Escribí qué recordar.'; ok = 'Listo: {0}'; gone = 'Ese ya salió.' }
 }[$Lang]
 $v = New-Object Windows.Forms.Form -Property @{ Text = $T.title; ClientSize = '460,420'; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedSingle'; MaximizeBox = $false; Font = (New-Object Drawing.Font 'Segoe UI', 10) }
+$v.Icon = New-Object Drawing.Icon (Join-Path $Base 'reminders.ico')
 function Put($type, $p) { $c = New-Object "Windows.Forms.$type" -Property $p; $v.Controls.Add($c); $c }
 $null = Put Label @{ Text = $L.what; Location = '12,15'; Size = '70,24' }
 $what = Put TextBox @{ Location = '85,12'; Size = '363,26' }
