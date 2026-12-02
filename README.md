@@ -20,7 +20,7 @@ Tap the note on the Reminders page, write one line per reminder and save.
 | `edit 1 New text`, `edit 1 15:30`, `edit 1 15:30 New text` | change reminder 1 of the list |
 | `delete 1` | remove it |
 
-Spanish words work too (`hoy`, `mañana`, `editar`, `borrar`, `tono`). A line it doesn't understand stays in the note.
+The buttons **1** to **5** on the page do the same as `tone 1` to `tone 5`. Spanish words work too (`hoy`, `mañana`, `editar`, `borrar`, `tono`). A line it doesn't understand stays in the note.
 
 ## Install
 
@@ -30,7 +30,7 @@ PhoneBox must be running on its default port (8765). Read the scripts first, the
 powershell -ExecutionPolicy Bypass -File .\install.ps1                # add -Language es for Spanish
 ```
 
-No administrator rights and no downloads.
+Run it again after downloading a newer version: the page keeps its layout. No administrator rights and no downloads.
 
 ## Remove
 
@@ -43,7 +43,7 @@ PhoneBox must be running. It removes everything below, pending reminders include
 ## What it does on your computer
 
 - **PhoneBox settings it changes:** adds one page, `reminders-addon` (a Note, two Pushed value widgets and a Custom HTML
-  button) and one shortcut, `reminders-addon-stop`, through `PUT /api/settings`. An alarm switches the panel to that page. Installing keeps a copy of `config.json` in its folder; that copy can hold your PhoneBox keys, and is deleted on removal.
+  button) and two shortcuts, `reminders-addon-stop` and `reminders-addon-tone`, through `PUT /api/settings`. An alarm switches the panel to that page. Installing keeps a copy of `config.json` in its folder; that copy can hold your PhoneBox keys, and is deleted on removal.
 - **Reading the note:** it reads `GET /api/settings` when PhoneBox's `config.json` changes, and clears the note after reading it.
 - **Files:** `%LOCALAPPDATA%\PhoneBoxReminders`, with the pending reminders.
 - **Windows:** a shortcut in the Startup folder, a background PowerShell process, and one Task Scheduler task for each

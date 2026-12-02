@@ -5,6 +5,7 @@ $here = Split-Path -Parent $PSCommandPath
 $dest = Join-Path $env:LOCALAPPDATA 'PhoneBoxReminders'
 try { $null = Invoke-RestMethod http://127.0.0.1:8765/api/push -TimeoutSec 5 } catch { throw 'PhoneBox is not running on 127.0.0.1:8765. Start it and try again.' }
 New-Item -ItemType Directory -Force $dest | Out-Null
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -match ([regex]::Escape($dest) + '\\watch\.ps1') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Copy-Item (Join-Path $here 'src\*') $dest -Force
 Set-Content (Join-Path $dest 'language.txt') $Language -Encoding ASCII
 . (Join-Path $dest 'common.ps1')
@@ -12,7 +13,13 @@ Copy-Item (Join-Path $env:APPDATA 'PhoneBox\config.json') (Join-Path $dest 'conf
 $s = Get-Settings
 $changed = $false
 $button = @'
-<button id="b" style="width:100%;height:100%;border:0;border-radius:12px;font:600 16px sans-serif;color:#fff"></button>
+<style>
+body{display:flex;gap:6px;align-items:stretch}
+button{flex:1;border:0;border-radius:12px;font:600 16px sans-serif;color:#fff;background:rgba(255,255,255,.08)}
+button.on{background:#0d9488} #b{background:#dc2626} [hidden]{display:none!important}
+span{align-self:center;font-size:13px;opacity:.75;padding:0 4px}
+</style>
+<button id="b" hidden>STOP</button><span class="t">@TONE@</span>
 <script>
 // each tone: [start, length, frequency, wave]
 var TONES = {
@@ -44,16 +51,31 @@ phonebox.on('push', function (p) {
   if (d && d.value === 'try' && tried !== d.sub && Date.now() - i.at < 15000) { tried = d.sub; play(); }
   if (on && !timer) { play(); timer = setInterval(again, 2500); }
   if (!on && timer) { clearInterval(timer); timer = 0; }
-  b.textContent = on ? 'STOP' : 'QUIET';
-  b.style.background = on ? '#dc2626' : 'rgba(255,255,255,.06)';
+  b.hidden = !on;
+  document.querySelectorAll('.t').forEach(function (e) { e.hidden = on; });
+  mark();
 });
+function mark() { document.querySelectorAll('button.t').forEach(function (e) { e.classList.toggle('on', +e.textContent === tone); }); }
+for (var n = 1; n <= 5; n++) (function (n) {
+  var k = document.createElement('button');
+  k.className = 't'; k.textContent = n;
+  k.onclick = function () { tone = n; mark(); play(); phonebox.run('TKEY', n); };
+  document.body.appendChild(k);
+})(n);
 b.onclick = function () { phonebox.run('SHORTCUT'); };
 </script>
-'@.Replace('KEY', $PushKey).Replace('SHORTCUT', $ShortcutId).Replace('STOP', $T.stop).Replace('QUIET', $T.quiet)
+'@.Replace('KEY', $PushKey).Replace('SHORTCUT', $ShortcutId).Replace('STOP', $T.stop).Replace('@TONE@', $T.toneKey).Replace('TKEY', $ToneId)
 if (-not ($s.config.shortcuts | Where-Object id -eq $ShortcutId)) {
   $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $ShortcutId; label = $T.stop; icon = [char]0x23F0 + ''; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" stop' -f (Join-Path $dest 'hidden.vbs')) }
   $changed = $true
 }
+if (-not ($s.config.shortcuts | Where-Object id -eq $ToneId)) {
+  $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $ToneId; label = $T.toneKey; icon = [char]0x266A + ''; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" tone {{value}}' -f (Join-Path $dest 'hidden.vbs')); value = @{ min = 1; max = 5; step = 1 } }
+  $changed = $true
+}
+# an older install: only its button is renewed, the page keeps its layout
+$mine = ($s.config.pages | Where-Object id -eq $PageId).widgets | Where-Object id -eq 'stop'
+if ($mine -and $mine.options.html -ne $button) { $mine.options.html = $button; $changed = $true }
 if (-not ($s.config.pages | Where-Object id -eq $PageId)) {
   $page = @{ id = $PageId; title = $T.title; icon = [char]0x23F0 + ''; enabled = $true; widgets = @(
     @{ id = 'note'; type = 'note'; x = 0; y = 0; w = 5; h = 6; options = @{ text = ''; color = '#fbbf24' } }
