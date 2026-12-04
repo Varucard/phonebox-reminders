@@ -22,6 +22,10 @@ function Read-Note {
           if ($rest -match "^($WhenPattern)(?:\s+(.+))?$") { $x.when = $matches[1]; if ($matches[2]) { $x.text = $matches[2] }; $null = Read-When $x.when } else { $x.text = $rest }
         }
         $todo += $x
+      } elseif ($line -match '^(?:snooze|aplazar)(?:\s+(\d{1,4}))?$') {
+        $x = @{ do = 'snooze'; minutes = $(if ($matches[1]) { [int]$matches[1] } else { 5 }); text = $line }
+        if ($x.minutes -lt 1 -or $x.minutes -gt 1440) { throw $T.min }
+        $todo += $x
       } elseif ($line -match '^(?:tone|tono)\s+([1-5])$') {
         $todo += @{ do = 'tone'; tone = [int]$matches[1]; text = $line }
       } elseif ($line -match "^!([1-5])\s+($WhenPattern)\s+(.+)$") {
@@ -39,6 +43,7 @@ function Read-Note {
     try {
       if ($x.do -eq 'new') { $at = New-Reminder $x.when $x.text $x.alarm $x.tone; Say ($at.ToString($T.date) + ' - ' + $x.text) 'ok' }
       elseif ($x.do -eq 'tone') { Set-Content (Join-Path $Base 'tone.txt') $x.tone -Encoding ASCII; Send-Api "push/$PushKey-alarm" @{ value = 'try'; unit = [string]$x.tone; sub = [guid]::NewGuid().ToString('N') }; Say ($T.tone -f $x.tone) 'ok' }
+      elseif ($x.do -eq 'snooze') { $at = Invoke-Snooze $x.minutes; Say $(if ($at) { $T.snoozed -f $at.ToString('HH:mm') } else { $T.quiet }) 'ok' }
       elseif ($x.do -eq 'delete') { Remove-Reminder $x.id; Say ($T.deleted -f $x.text) 'ok' }
       else {
         $file = Join-Path $Pending "$($x.id).json"

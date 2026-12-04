@@ -1,6 +1,6 @@
 ﻿# The same reminders, as a command:
 #   remind 25m "Call John"          remind !10:00 "Meeting"        remind !3 10:00 "Meeting"
-#   remind list | edit 1 [time] [text] | delete 1 | stop
+#   remind list | edit 1 [time] [text] | delete 1 | stop | snooze [minutes]
 $Words = @($args | ForEach-Object { [string]$_ })
 . (Join-Path (Split-Path -Parent $PSCommandPath) 'common.ps1')
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
@@ -17,6 +17,9 @@ try {
   if ($line -match '^(stop|apagar)$') {
     $n = 0; foreach ($r in @(Get-Reminders | Where-Object ringing)) { Remove-Reminder $r.id; $n++ }
     if ($n) { $T.stopped } else { $T.quiet }
+  } elseif ($line -match '^(?:snooze|aplazar)(?:\s+(\d{1,4}))?$') {
+    $at = Invoke-Snooze $(if ($matches[1]) { [int]$matches[1] } else { 5 })
+    if ($at) { $T.snoozed -f $at.ToString('HH:mm') } else { $T.quiet }
   } elseif ($line -match '^(?:delete|borrar)\s+(\d{1,3})$') {
     $r = Pick ([int]$matches[1]); Remove-Reminder $r.id; $T.deleted -f $r.text
   } elseif ($line -match '^(?:edit|editar)\s+(\d{1,3})\s+(.+)$') {

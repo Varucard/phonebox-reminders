@@ -5,9 +5,11 @@ if (-not (Test-Path (Join-Path $dest 'common.ps1'))) { 'Not installed.'; exit }
 . (Join-Path $dest 'common.ps1')
 $s = Get-Settings   # PhoneBox must be running; nothing is removed when it is not
 $mine = [regex]::Escape($dest)
-Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "$mine\\(watch|send|window)\.ps1" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-if (($s.config.pages | Where-Object id -eq $PageId) -or ($s.config.shortcuts | Where-Object { $_.id -eq $ShortcutId -or $_.id -eq $ToneId })) {
-  $s.config.shortcuts = @($s.config.shortcuts | Where-Object { $_.id -ne $ShortcutId -and $_.id -ne $ToneId })
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "$mine\\(watch|send|window|snooze)\.ps1" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+if (($s.config.pages | Where-Object id -eq $PageId) -or ($s.config.shortcuts | Where-Object { $_.id -in $ShortcutId, $ToneId, $SnoozeId })) {
+  foreach ($id in $ShortcutId, $ToneId, $SnoozeId) { try { Invoke-RestMethod "$Api/settings/shortcut-icon?id=$id" -Method Delete -Headers @{ 'X-Config-Version' = (Get-Settings).version } | Out-Null } catch {} }
+  $s = Get-Settings
+  $s.config.shortcuts = @($s.config.shortcuts | Where-Object { $_.id -notin $ShortcutId, $ToneId, $SnoozeId })
   $s.config.pages = @($s.config.pages | Where-Object id -ne $PageId)
   Save-Settings $s
 }

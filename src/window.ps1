@@ -4,8 +4,8 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace PB -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'
 [Windows.Forms.Application]::EnableVisualStyles()
 $L = @{
-  en = @{ what = 'What'; when = 'When'; alarm = 'Alarm (repeats until stopped)'; tone = 'Tone'; usual = 'Usual'; add = 'Add'; save = 'Save change'; edit = 'Edit'; del = 'Delete'; stop = 'Stop the alarm'; tip = 'Examples: 25m, 1h30m, 10:00, tomorrow 9:00'; keep = 'Empty "When" keeps the time'; need = 'Write what to remember.'; ok = 'Done: {0}'; gone = 'It was already sent.' }
-  es = @{ what = 'Qué'; when = 'Cuándo'; alarm = 'Alarma (se repite hasta apagarla)'; tone = 'Tono'; usual = 'Habitual'; add = 'Agregar'; save = 'Guardar cambio'; edit = 'Editar'; del = 'Borrar'; stop = 'Apagar la alarma'; tip = 'Ejemplos: 25m, 1h30m, 10:00, mañana 9:00'; keep = 'Si dejás «Cuándo» vacío, no cambia la hora'; need = 'Escribí qué recordar.'; ok = 'Listo: {0}'; gone = 'Ese ya salió.' }
+  en = @{ what = 'What'; when = 'When'; alarm = 'Alarm (repeats until stopped)'; tone = 'Tone'; usual = 'Usual'; add = 'Add'; save = 'Save change'; edit = 'Edit'; del = 'Delete'; stop = 'Stop the alarm'; snooze = 'Snooze 5 min'; tip = 'Examples: 25m, 1h30m, 10:00, tomorrow 9:00'; keep = 'Empty "When" keeps the time'; need = 'Write what to remember.'; ok = 'Done: {0}'; gone = 'It was already sent.' }
+  es = @{ what = 'Qué'; when = 'Cuándo'; alarm = 'Alarma (se repite hasta apagarla)'; tone = 'Tono'; usual = 'Habitual'; add = 'Agregar'; save = 'Guardar cambio'; edit = 'Editar'; del = 'Borrar'; stop = 'Apagar la alarma'; snooze = 'Aplazar 5 min'; tip = 'Ejemplos: 25m, 1h30m, 10:00, mañana 9:00'; keep = 'Si dejás «Cuándo» vacío, no cambia la hora'; need = 'Escribí qué recordar.'; ok = 'Listo: {0}'; gone = 'Ese ya salió.' }
 }[$Lang]
 $v = New-Object Windows.Forms.Form -Property @{ Text = $T.title; ClientSize = '460,420'; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedSingle'; MaximizeBox = $false; Font = (New-Object Drawing.Font 'Segoe UI', 10) }
 $v.Icon = New-Object Drawing.Icon (Join-Path $Base 'reminders.ico')
@@ -23,12 +23,13 @@ $msg = Put Label @{ Text = $L.tip; Location = '12,116'; Size = '436,24' }
 $list = Put ListBox @{ Location = '12,144'; Size = '436,226'; IntegralHeight = $false }
 $edit = Put Button @{ Text = $L.edit; Location = '12,380'; Size = '100,30' }
 $del = Put Button @{ Text = $L.del; Location = '120,380'; Size = '100,30' }
-$stop = Put Button @{ Text = $L.stop; Location = '300,380'; Size = '148,30' }
+$snooze = Put Button @{ Text = $L.snooze; Location = '232,380'; Size = '108,30' }
+$stop = Put Button @{ Text = $L.stop; Location = '348,380'; Size = '100,30' }
 $script:ids = @(); $script:editing = $null; $script:shown = $null
 function Refresh-List {
   $all = @(Get-Reminders)
   $rows = @($all | ForEach-Object { '{0}   {1}{2}' -f ([datetime]$_.at).ToString($T.date), $(if ($_.alarm) { [char]0x23F0 + ' ' }), $_.text })
-  $stop.Enabled = [bool]@($all | Where-Object ringing).Count
+  $stop.Enabled = [bool]@($all | Where-Object ringing).Count; $snooze.Enabled = $stop.Enabled
   $key = ($rows -join "`n") + ($all.id -join ',')
   if ($key -eq $script:shown) { return }
   $script:shown = $key
@@ -62,6 +63,7 @@ $edit.Add_Click({
 $list.Add_DoubleClick({ $edit.PerformClick() })
 $del.Add_Click({ if ($list.SelectedIndex -ge 0) { $id = $script:ids[$list.SelectedIndex]; Remove-Reminder $id; if ($script:editing -eq $id) { Clear-Form }; Refresh-List } })
 $stop.Add_Click({ Get-Reminders | Where-Object ringing | ForEach-Object { Remove-Reminder $_.id }; Refresh-List })
+$snooze.Add_Click({ try { $at = Invoke-Snooze 5; if ($at) { $msg.Text = $T.snoozed -f $at.ToString('HH:mm') } } catch { $msg.Text = $_.Exception.Message }; Refresh-List })
 $timer = New-Object Windows.Forms.Timer -Property @{ Interval = 3000 }
 $timer.Add_Tick({ try { Refresh-List } catch {} }); $timer.Start()
 $v.AcceptButton = $add

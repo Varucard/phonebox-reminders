@@ -16,10 +16,10 @@ $button = @'
 <style>
 body{display:flex;gap:6px;align-items:stretch}
 button{flex:1;border:0;border-radius:12px;font:600 16px sans-serif;color:#fff;background:rgba(255,255,255,.08)}
-button.on{background:#0d9488} #b{background:#dc2626} [hidden]{display:none!important}
+button.on{background:#0d9488} #b{background:#dc2626} #z{background:#d97706} [hidden]{display:none!important}
 span{align-self:center;font-size:13px;opacity:.75;padding:0 4px}
 </style>
-<button id="b" hidden>STOP</button><span class="t">@TONE@</span>
+<button id="z" hidden>@SNOOZE@</button><button id="b" hidden>@STOP@</button><span class="t">@TONE@</span>
 <script>
 // each tone: [start, length, frequency, wave]
 var TONES = {
@@ -51,7 +51,7 @@ phonebox.on('push', function (p) {
   if (d && d.value === 'try' && tried !== d.sub && Date.now() - i.at < 15000) { tried = d.sub; play(); }
   if (on && !timer) { play(); timer = setInterval(again, 2500); }
   if (!on && timer) { clearInterval(timer); timer = 0; }
-  b.hidden = !on;
+  b.hidden = !on; z.hidden = !on;
   document.querySelectorAll('.t').forEach(function (e) { e.hidden = on; });
   mark();
 });
@@ -59,14 +59,19 @@ function mark() { document.querySelectorAll('button.t').forEach(function (e) { e
 for (var n = 1; n <= 5; n++) (function (n) {
   var k = document.createElement('button');
   k.className = 't'; k.textContent = n;
-  k.onclick = function () { tone = n; mark(); play(); phonebox.run('TKEY', n); };
+  k.onclick = function () { tone = n; mark(); play(); phonebox.run('@TONEID@', n); };
   document.body.appendChild(k);
 })(n);
-b.onclick = function () { phonebox.run('SHORTCUT'); };
+b.onclick = function () { phonebox.run('@STOPID@'); };
+z.onclick = function () { phonebox.run('@SNOOZEID@'); };
 </script>
-'@.Replace('KEY', $PushKey).Replace('SHORTCUT', $ShortcutId).Replace('STOP', $T.stop).Replace('@TONE@', $T.toneKey).Replace('TKEY', $ToneId)
+'@.Replace('@TONEID@', $ToneId).Replace('@STOPID@', $ShortcutId).Replace('@SNOOZEID@', $SnoozeId).Replace('KEY', $PushKey).Replace('@STOP@', $T.stop).Replace('@SNOOZE@', $T.snooze).Replace('@TONE@', $T.toneKey)
 if (-not ($s.config.shortcuts | Where-Object id -eq $ShortcutId)) {
   $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $ShortcutId; label = $T.stop; icon = [char]::ConvertFromUtf32(0x1F515); color = '#ef4444'; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" stop' -f (Join-Path $dest 'hidden.vbs')) }
+  $changed = $true
+}
+if (-not ($s.config.shortcuts | Where-Object id -eq $SnoozeId)) {
+  $s.config.shortcuts = @($s.config.shortcuts) + @{ id = $SnoozeId; label = $T.snooze; icon = [char]::ConvertFromUtf32(0x1F4A4); color = '#d97706'; cmd = (Join-Path $env:SystemRoot 'System32\wscript.exe'); args = ('"{0}" snooze' -f (Join-Path $dest 'hidden.vbs')) }
   $changed = $true
 }
 if (-not ($s.config.shortcuts | Where-Object id -eq $ToneId)) {
@@ -86,6 +91,18 @@ if (-not ($s.config.pages | Where-Object id -eq $PageId)) {
   $changed = $true
 }
 if ($changed) { Save-Settings $s }
+# PhoneBox shows a program's own icon over the emoji, and wscript.exe has one: each shortcut gets a line icon of its own
+$icons = @{
+  $ShortcutId = 'M10.268 21a2 2 0 0 0 3.464 0|M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742|m2 2 20 20|M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05'
+  $ToneId = 'M9 18V5l12-2v13|M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0|M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'
+  $SnoozeId = 'M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0|M12 9v4l2 2|M5 3 2 6|m22 6-3-3|M6.38 18.7 4 21|M17.64 18.67 20 21'
+}
+foreach ($id in $icons.Keys) {
+  $paths = ($icons[$id] -split '\|' | ForEach-Object { '<path d="{0}"/>' -f $_ }) -join ''
+  $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + $paths + '</svg>'
+  $v = (Get-Settings).version
+  Invoke-RestMethod "$Api/settings/shortcut-icon?id=$id" -Method Post -ContentType 'image/svg+xml' -Headers @{ 'X-Config-Version' = $v } -Body ([Text.Encoding]::UTF8.GetBytes($svg)) -TimeoutSec 10 | Out-Null
+}
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'PhoneBox Reminders.lnk'
 $k = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 $k.TargetPath = Join-Path $env:SystemRoot 'System32\wscript.exe'; $k.Arguments = '"{0}"' -f (Join-Path $dest 'hidden.vbs'); $k.WorkingDirectory = $dest; $k.Save()

@@ -5,6 +5,7 @@ $PageId = 'reminders-addon'
 $PushKey = 'reminders-addon'
 $ShortcutId = 'reminders-addon-stop'
 $ToneId = 'reminders-addon-tone'
+$SnoozeId = 'reminders-addon-snooze'
 $TaskPath = '\PhoneBoxReminders\'
 $Pending = Join-Path $Base 'pending'
 $Lang = 'en'
@@ -13,12 +14,12 @@ if (Test-Path $langFile) { $Lang = (Get-Content $langFile -Raw).Trim() }
 $Text = @{
   en = @{ title = 'Reminders'; pending = 'Pending'; examples = 'Examples'; none = 'Nothing pending'; unclear = 'I did not understand. Write for example: 25m Call John'
     noNumber = 'There is no reminder number {0}.'; noTime = 'That time does not exist.'; noDate = 'That date does not exist.'; past = 'That time has passed.'; min = 'The delay must be from 1 minute to 365 days.'
-    changed = 'Changed: {0}'; deleted = 'Deleted: {0}'; failed = 'Could not do it: {0}'; gone = 'already sent'; stop = 'Stop the alarm'; quiet = 'No alarm ringing'; stopped = 'Alarm stopped'; tone = 'Alarm tone: {0}'; toneKey = 'Alarm tone'; due = 'Reminder {0}'; date = 'MM/dd HH:mm'
-    ex = @(@('25m Call John  ·  10:00 Meeting', 'create'), @('!25m Call John  ·  !3 10:00 Meeting', 'alarm'), @('tone 3', 'usual tone (1-5)'), @('edit 1 New text  ·  edit 1 15:30', 'change'), @('delete 1', 'remove')) }
+    changed = 'Changed: {0}'; deleted = 'Deleted: {0}'; failed = 'Could not do it: {0}'; gone = 'already sent'; stop = 'Stop the alarm'; quiet = 'No alarm ringing'; stopped = 'Alarm stopped'; snooze = 'Snooze 5 min'; snoozed = 'Snoozed until {0}'; tone = 'Alarm tone: {0}'; toneKey = 'Alarm tone'; due = 'Reminder {0}'; date = 'MM/dd HH:mm'
+    ex = @(@('25m Call John  ·  10:00 Meeting', 'create'), @('!25m Call John  ·  !3 10:00 Meeting', 'alarm'), @('snooze  ·  snooze 10', 'ring again later'), @('tone 3', 'usual tone (1-5)'), @('edit 1 New text  ·  edit 1 15:30', 'change'), @('delete 1', 'remove')) }
   es = @{ title = 'Recordatorios'; pending = 'Pendientes'; examples = 'Ejemplos'; none = 'No hay pendientes'; unclear = 'No entendí. Escribí por ejemplo: 25m Llamar a Juan'
     noNumber = 'No hay un recordatorio número {0}.'; noTime = 'Esa hora no existe.'; noDate = 'Esa fecha no existe.'; past = 'Esa hora ya pasó.'; min = 'El tiempo tiene que ser de 1 minuto a 365 días.'
-    changed = 'Cambiado: {0}'; deleted = 'Borrado: {0}'; failed = 'No se pudo: {0}'; gone = 'ya salió'; stop = 'Apagar la alarma'; quiet = 'Ninguna alarma sonando'; stopped = 'Alarma apagada'; tone = 'Tono de alarma: {0}'; toneKey = 'Tono de alarma'; due = 'Recordatorio {0}'; date = 'dd/MM HH:mm'
-    ex = @(@('25m Llamar a Juan  ·  10:00 Reunión', 'crear'), @('!25m Llamar a Juan  ·  !3 10:00 Reunión', 'alarma'), @('tono 3', 'tono habitual (1-5)'), @('editar 1 Texto nuevo  ·  editar 1 15:30', 'cambiar'), @('borrar 1', 'eliminar')) }
+    changed = 'Cambiado: {0}'; deleted = 'Borrado: {0}'; failed = 'No se pudo: {0}'; gone = 'ya salió'; stop = 'Apagar la alarma'; quiet = 'Ninguna alarma sonando'; stopped = 'Alarma apagada'; snooze = 'Aplazar 5 min'; snoozed = 'Aplazada hasta las {0}'; tone = 'Tono de alarma: {0}'; toneKey = 'Tono de alarma'; due = 'Recordatorio {0}'; date = 'dd/MM HH:mm'
+    ex = @(@('25m Llamar a Juan  ·  10:00 Reunión', 'crear'), @('!25m Llamar a Juan  ·  !3 10:00 Reunión', 'alarma'), @('aplazar  ·  aplazar 10', 'que vuelva a sonar'), @('tono 3', 'tono habitual (1-5)'), @('editar 1 Texto nuevo  ·  editar 1 15:30', 'cambiar'), @('borrar 1', 'eliminar')) }
 }
 if (-not $Text.ContainsKey($Lang)) { $Lang = 'en' }
 $T = $Text[$Lang]
@@ -63,6 +64,16 @@ function New-Reminder([string]$when, [string]$what, [bool]$alarm, [int]$tone) {
 function Remove-Reminder([string]$id) {
   Unregister-ScheduledTask -TaskPath $TaskPath -TaskName $id -Confirm:$false -ErrorAction SilentlyContinue
   Remove-Item (Join-Path $Pending "$id.json") -ErrorAction SilentlyContinue
+}
+# Every alarm that is ringing rings again in that many minutes. Returns the new time, or nothing if none was ringing.
+function Invoke-Snooze([int]$minutes = 5) {
+  if ($minutes -lt 1 -or $minutes -gt 1440) { throw $T.min }
+  $at = $null
+  foreach ($r in @(Get-Reminders | Where-Object ringing)) {
+    $at = New-Reminder "${minutes}m" $r.text $true ([int]$r.tone)
+    Remove-Reminder $r.id   # its file is gone: the ringing loop of send.ps1 ends
+  }
+  return $at
 }
 function Get-Tone {
   $f = Join-Path $Base 'tone.txt'
